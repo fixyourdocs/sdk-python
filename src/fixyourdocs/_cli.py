@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import IO, Optional
 
 from fixyourdocs import __version__
-from fixyourdocs._init import run_init
+from fixyourdocs._init import run_init, run_init_global
 from fixyourdocs.client import Client
 from fixyourdocs.errors import FixYourDocsError
 from fixyourdocs.models import Report, ReportKind
@@ -47,7 +47,18 @@ def _build_parser() -> argparse.ArgumentParser:
         "--file",
         help=(
             "Explicit target file (skips auto-detection of AGENTS.md / "
-            "CLAUDE.md / .cursor/rules / .github/copilot-instructions.md)."
+            "CLAUDE.md / .cursor/rules / .github/copilot-instructions.md). "
+            "With --global, overrides the default ~/.claude/CLAUDE.md."
+        ),
+    )
+    init_p.add_argument(
+        "--global",
+        dest="global_",
+        action="store_true",
+        help=(
+            "Write the consumer-side 'report stale third-party docs' block "
+            "to a global agent-config file (default ~/.claude/CLAUDE.md) "
+            "instead of the per-repo AGENTS.md block."
         ),
     )
     init_p.add_argument(
@@ -81,7 +92,13 @@ def _build_parser() -> argparse.ArgumentParser:
 
 
 def _do_init(args: argparse.Namespace, stdout: IO[str]) -> int:
-    result = run_init(cwd=Path.cwd(), file=args.file)
+    if getattr(args, "global_", False):
+        result = run_init_global(file=args.file)
+        label = "global agent-config block"
+    else:
+        result = run_init(cwd=Path.cwd(), file=args.file)
+        label = "FixYourDocs snippet"
+
     if args.json:
         stdout.write(
             json.dumps(
@@ -94,15 +111,11 @@ def _do_init(args: argparse.Namespace, stdout: IO[str]) -> int:
             + "\n"
         )
     elif result.created:
-        stdout.write(f"Created {result.path} with the FixYourDocs snippet.\n")
+        stdout.write(f"Created {result.path} with the {label}.\n")
     elif result.changed:
-        stdout.write(
-            f"Appended the FixYourDocs snippet to {result.path}.\n"
-        )
+        stdout.write(f"Appended the {label} to {result.path}.\n")
     else:
-        stdout.write(
-            f"No changes — snippet already present in {result.path}.\n"
-        )
+        stdout.write(f"No changes — {label} already present in {result.path}.\n")
     return 0
 
 

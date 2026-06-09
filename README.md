@@ -38,6 +38,13 @@ pipx run fixyourdocs report \
 `.github/copilot-instructions.md` and appends to whichever exists
 (falling back to creating `AGENTS.md`). Pass `--file <path>` to override.
 
+`init --global` instead writes the consumer-side "report stale
+third-party docs" block to a global agent-config file (default
+`~/.claude/CLAUDE.md`, override with `--file`). Use this when you want an
+agent to offer to report broken **third-party** docs it consults across
+all your projects, rather than wiring the per-repo block into one repo.
+It is idempotent.
+
 `report` accepts `--details`, `--suggested-fix`, `--api-url`, `--token`,
 and `--json` for machine-readable output. Exit codes: `0` success,
 `2` user error, `1` transport or server error.
@@ -94,6 +101,39 @@ so the SDK exposes two ways to build a `Report`:
 
 Both produce identical wire output.
 
+## Consumer-side mode
+
+When an agent reports against **third-party** docs it consulted (rather
+than your own first-party docs), the client defaults guard against
+leaking private context and against pestering hosts that have opted out.
+All three options are constructor arguments on both `Client` and
+`AsyncClient`:
+
+```python
+from fixyourdocs import Client, PrivacyError, OptedOutError
+
+with Client(api_url="https://hub.fixyourdocs.io") as client:
+    client.send(report)  # guards run before any network call
+```
+
+- **`enforce_privacy=True`** (default) — before any network call,
+  validates `report.doc_url` and raises `PrivacyError` (no request is
+  made) unless it is a public `https://` page. Rejected: non-`https`
+  schemes; missing hosts; `localhost` and `.localhost` / `.local` /
+  `.internal` names; bare single-label hostnames; and IP literals in
+  loopback / private / link-local / reserved ranges. Pass
+  `enforce_privacy=False` for first-party / self-hosted / internal docs.
+- **`include_transcript=False`** (default) — strips
+  `task_context.transcript_excerpt` from the wire body (dropping
+  `task_context` entirely if nothing else remains) so transcript
+  snippets never leave the machine unless you opt in with
+  `include_transcript=True`. Your `Report` object is never mutated.
+- **`discover_opt_out=True`** (default) — before posting, fetches
+  `https://<doc-host>/.well-known/docs-feedback.json`; if the host
+  published `opt_in: false`, `send()` raises `OptedOutError` and does not
+  post. The result is cached per host for 24h. Missing/invalid
+  well-known files are treated as opted-in.
+
 ## Errors
 
 Non-2xx responses raise typed exceptions:
@@ -110,7 +150,10 @@ Non-2xx responses raise typed exceptions:
 | 429 | `RateLimitedError` (`.retry_after`) |
 | 5xx | `ServerError` (after one automatic retry on 502/503/504) |
 
-All inherit from `FixYourDocsError`.
+All inherit from `FixYourDocsError`. In consumer-side mode, `send()` may
+also raise `PrivacyError` (non-public `doc_url`) or `OptedOutError`
+(host opted out via its `.well-known` file) *before* any request is
+posted.
 
 ## Licence
 

@@ -5,7 +5,7 @@ See <https://github.com/fixyourdocs/protocol> for the wire-format spec.
 
 from __future__ import annotations
 
-__version__ = "0.2.1"
+__version__ = "0.3.0"
 
 from fixyourdocs._results import SendResult
 from fixyourdocs.client import AsyncClient, Client
@@ -16,6 +16,7 @@ from fixyourdocs.errors import (
     OptedOutError,
     PayloadTooLargeError,
     PolicyRejectedError,
+    PrivacyError,
     RateLimitedError,
     ServerError,
     UnsupportedMediaTypeError,
@@ -44,6 +45,7 @@ __all__ = [
     "OptedOutError",
     "PayloadTooLargeError",
     "PolicyRejectedError",
+    "PrivacyError",
     "RateLimitedError",
     "Report",
     "ReportBody",

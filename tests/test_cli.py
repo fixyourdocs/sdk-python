@@ -13,6 +13,7 @@ import pytest
 import respx
 
 from fixyourdocs._cli import run_cli
+from fixyourdocs._init import GLOBAL_BLOCK_HEADING
 from fixyourdocs.snippet import SNIPPET_HEADING
 
 API_URL = "https://hub.example.test"
@@ -86,6 +87,48 @@ def test_init_rejects_unknown_flag(cwd: Path) -> None:
     assert code == 2
 
 
+def test_init_global_writes_mode_b_block(tmp_path: Path) -> None:
+    target = tmp_path / "CLAUDE.md"
+    out, err = _io()
+    code = run_cli(
+        ["init", "--global", "--file", str(target)], stdout=out, stderr=err
+    )
+    assert code == 0
+    content = target.read_text()
+    assert GLOBAL_BLOCK_HEADING in content
+    assert "this repository" not in content
+    assert "Created" in out.getvalue()
+
+
+def test_init_global_idempotent(tmp_path: Path) -> None:
+    target = tmp_path / "CLAUDE.md"
+    run_cli(
+        ["init", "--global", "--file", str(target)],
+        stdout=io.StringIO(),
+        stderr=io.StringIO(),
+    )
+    out, err = _io()
+    code = run_cli(
+        ["init", "--global", "--file", str(target)], stdout=out, stderr=err
+    )
+    assert code == 0
+    assert "No changes" in out.getvalue()
+
+
+def test_init_global_json_output(tmp_path: Path) -> None:
+    target = tmp_path / "CLAUDE.md"
+    out, err = _io()
+    code = run_cli(
+        ["init", "--global", "--file", str(target), "--json"],
+        stdout=out,
+        stderr=err,
+    )
+    assert code == 0
+    parsed = json.loads(out.getvalue())
+    assert parsed["created"] is True
+    assert parsed["path"] == str(target.resolve())
+
+
 @respx.mock
 def test_report_happy_path() -> None:
     captured: dict[str, object] = {}
@@ -102,6 +145,9 @@ def test_report_happy_path() -> None:
             },
         )
 
+    respx.get(
+        "https://example.com/.well-known/docs-feedback.json"
+    ).mock(return_value=httpx.Response(404))
     respx.post(REPORTS_URL).mock(side_effect=_ack)
     out, err = _io()
     code = run_cli(
@@ -165,6 +211,9 @@ def test_report_bad_kind_returns_two() -> None:
 
 @respx.mock
 def test_report_server_error_returns_one() -> None:
+    respx.get(
+        "https://example.com/.well-known/docs-feedback.json"
+    ).mock(return_value=httpx.Response(404))
     respx.post(REPORTS_URL).mock(
         return_value=httpx.Response(
             422,
@@ -193,6 +242,9 @@ def test_report_server_error_returns_one() -> None:
 
 @respx.mock
 def test_report_json_output() -> None:
+    respx.get(
+        "https://example.com/.well-known/docs-feedback.json"
+    ).mock(return_value=httpx.Response(404))
     respx.post(REPORTS_URL).mock(
         return_value=httpx.Response(
             201,
