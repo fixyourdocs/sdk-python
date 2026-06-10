@@ -2,7 +2,7 @@ import fixyourdocs
 
 
 def test_import() -> None:
-    assert fixyourdocs.__version__ == "0.2.1"
+    assert fixyourdocs.__version__ == "0.3.0"
 
 
 def test_public_exports() -> None:
@@ -22,6 +22,7 @@ def test_public_exports() -> None:
         "AuthError",
         "NotFoundError",
         "OptedOutError",
+        "PrivacyError",
         "PayloadTooLargeError",
         "UnsupportedMediaTypeError",
         "PolicyRejectedError",

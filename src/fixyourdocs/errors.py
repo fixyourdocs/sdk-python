@@ -32,6 +32,18 @@ class FixYourDocsError(Exception):
         self.body = body or {}
 
 
+class PrivacyError(FixYourDocsError):
+    """Client-side refusal — ``doc_url`` is not a public ``https://`` doc page.
+
+    Raised *before* any network call when the consumer-side privacy guard
+    (``enforce_privacy=True``, the default) rejects a non-public host
+    (``localhost``, an internal/private/link-local IP, a non-``https``
+    scheme, a bare single-label hostname, etc.). This is distinct from
+    :class:`OptedOutError`, which signals an explicit opt-out by a public
+    host.
+    """
+
+
 class ValidationError(FixYourDocsError):
     """``400`` — body failed schema validation or version header mismatch."""
 

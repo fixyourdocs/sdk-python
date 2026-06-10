@@ -1,5 +1,34 @@
 # Changelog
 
+## v0.3.0 — 2026-06-09
+
+Consumer-side ("report anywhere") mode. New `Client` / `AsyncClient`
+constructor options, all safe-by-default:
+
+- **Client-side privacy guard** (`enforce_privacy=True`, default). Before
+  any network call, `send()` validates `doc_url` and raises the new
+  `PrivacyError` (no GET, no POST) when the URL is not a public
+  `https://` doc page — rejecting non-`https` schemes, missing hosts,
+  `localhost` / `.localhost` / `.local` / `.internal`, bare single-label
+  hostnames, and IP literals in loopback / private / link-local /
+  reserved ranges (including IPv4-mapped-IPv6 forms). Pass
+  `enforce_privacy=False` to opt out for first-party / self-hosted use.
+- **Transcript stripping** (`include_transcript=False`, default). The
+  serialized body omits `task_context.transcript_excerpt`; if that leaves
+  `task_context` empty it is dropped. Set `include_transcript=True` to
+  send it. The caller's `Report` is never mutated.
+- **`.well-known` opt-out discovery** (`discover_opt_out=True`, default).
+  Before posting, `send()` checks
+  `https://<host>/.well-known/docs-feedback.json` and raises
+  `OptedOutError` when the host has opted out (`opt_in: false`). Results
+  are cached per host with a 24h TTL (network errors are not cached);
+  404 / non-2xx / invalid JSON is treated as opted-in. v0 honours the
+  opt-out flag only — a custom endpoint advertised by the well-known is
+  not yet followed.
+- **`fixyourdocs init --global`** writes the consumer-side "report stale
+  third-party docs" block to a global agent-config file (default
+  `~/.claude/CLAUDE.md`, override with `--file`). Idempotent.
+
 ## v0.2.1 — 2026-06-03
 
 - Publish the dropped `View:` CLI line: `fixyourdocs report` no longer
